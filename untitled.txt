@@ -1,0 +1,189 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, 
+  ActivityIndicator, Alert, Animated, Easing, Dimensions, BackHandler 
+} from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import * as LocalAuthentication from 'expo-local-authentication';
+import { Ionicons } from '@expo/vector-icons';
+
+// ==========================================
+// CENTRALIZED PRODUCTION CONSTANTS & SCHEMAS
+// ==========================================
+const ECONOMIC_CONFIG = {
+  CURRENCY_NAME: "Volt Points",
+  EXCHANGE_RATE_TEXT: "100 Points = ₦10",
+  MIN_CASHOUT_POINTS: 25000, 
+  MIN_CASHOUT_VALUE_NAIRA: 2500,
+  FLAT_PROCESSING_FEE_NAIRA: 150,
+  UNLOCK_DATE: "August 24, 2026",
+  REFERRAL_REWARD_POINTS: 200
+};
+
+const ADMOB_PRODUCTION_KEYS = {
+  INTERSTITIAL_QUIZ_BREAK: "ca-app-pub-3900197841223973/4816864901",
+  REWARDED_LUCKY_WHEEL: "ca-app-pub-3900197841223973/9469445843"
+};
+
+const NIGERIAN_BANKS_POOL = [
+  { id: "1", name: "Access Bank", code: "044" },
+  { id: "2", name: "Guaranty Trust Bank (GTB)", code: "058" },
+  { id: "3", name: "United Bank for Africa (UBA)", code: "033" },
+  { id: "4", name: "Zenith Bank", code: "057" },
+  { id: "5", name: "First Bank of Nigeria", code: "011" },
+  { id: "6", name: "OPay Digital Services", code: "999" },
+  { id: "7", name: "PalmPay", code: "888" }
+];
+
+const LOCAL_QUIZ_DATABASE = [
+  { id: 1, q: "What is the capital city of Nigeria?", o: ["Lagos", "Abuja", "Calabar", "Enugu"], a: "Abuja" },
+  { id: 2, q: "100 Volt Points is equivalent to how much Naira?", o: ["₦5", "₦10", "₦50", "₦100"], a: "₦10" },
+  { id: 3, q: "Which body regulates financial banking transactions in Nigeria?", o: ["EFCC", "CBN", "FIRS", "NNPC"], a: "CBN" },
+  { id: 4, q: "When will the automated withdrawal gateway officially unlock?", o: ["Immediately", "August 24, 2026", "January 2027", "Locked Forever"], a: "August 24, 2026" },
+  { id: 5, q: "What is the minimum points threshold required to cash out?", o: ["10,000", "15,000", "20,000", "25,000"], a: "25,000" },
+  { id: 6, q: "What is the flat processing fee applied to all Nairavolt withdrawals?", o: ["₦50", "₦100", "₦150", "₦200"], a: "₦150" },
+  { id: 7, q: "How many points do you receive for a successful verified referral?", o: ["50", "100", "150", "200"], a: "200" },
+  { id: 8, q: "What status are referral points locked in until 3 quizzes are completed?", o: ["Approved", "Pending", "Active", "Cancelled"], a: "Pending" },
+  { id: 9, q: "What is the maximum number of quiz sessions a user can play daily?", o: ["3", "5", "7", "10"], a: "5" },
+  { id: 10, q: "Which natural resource is primarily mined in the Niger Delta area?", o: ["Gold", "Coal", "Crude Oil", "Limestone"], a: "Crude Oil" },
+  { id: 11, q: "What is the official currency code of Nigeria?", o: ["NGN", "USD", "GHS", "ZAR"], a: "NGN" },
+  { id: 12, q: "How many video ads must be viewed to restore an active login streak?", o: ["1", "2", "3", "4"], a: "2" },
+  { id: 13, q: "Which framework library powers the biometric fingerprint identification?", o: ["expo-camera", "expo-local-authentication", "expo-secure-store", "expo-fs"], a: "expo-local-authentication" },
+  { id: 14, q: "What token duration is required for the Lucky Wheel video ad placeholder?", o: ["15 seconds", "30 seconds", "45 seconds", "60 seconds"], a: "30 seconds" },
+  { id: 15, q: "Who is eligible to occupy the live Top 10 global leaderboard slots?", o: ["All players sorted by points", "Randomly picked users", "Only premium upgrades", "Admin accounts"], a: "All players sorted by points" },
+  { id: 16, q: "Which partner APIs are targeted for async background bank name resolution?", o: ["Stripe/PayPal", "Paystack/Flutterwave", "Remita/Interswitch", "Opay/Palmpay"], a: "Paystack/Flutterwave" },
+  { id: 17, q: "What visual icon defines the daily login calendar streak status?", o: ["Star icon", "Dollar icon", "Burning flame icon", "Checkmark icon"], a: "Burning flame icon" },
+  { id: 18, q: "Where can users log out safely to clear all internal app session caches?", o: ["Quiz layout footer", "Profile settings dashboard header", "Withdraw screen menu", "Help page bottom"], a: "Profile settings dashboard header" },
+  { id: 19, q: "What type of layout overlay locks the withdraw execution workflow text?", o: ["Error Dialog", "Pre-Launch Notification Card", "Captcha verification", "Subscription prompt"], a: "Pre-Launch Notification Card" },
+  { id: 20, q: "What verification length must a Nigerian bank account number match?", o: ["8 digits", "10 digits", "12 digits", "16 digits"], a: "10 digits" }
+];
+
+const GlobalStack = createNativeStackNavigator();
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <GlobalStack.Navigator 
+        initialRouteName="Login"
+        screenOptions={{
+          headerStyle: { backgroundColor: '#0D0E15' },
+          headerTintColor: '#00E5FF',
+          headerTitleStyle: { fontWeight: 'bold', fontSize: 16 },
+          headerBackTitleVisible: false,
+          headerShadowVisible: false
+        }}
+      >
+        <GlobalStack.Screen name="Login" component={LoginView} options={{ headerShown: false }} />
+        <GlobalStack.Screen name="ForgotPassword" component={ForgotPasswordView} options={{ title: "Recovery Terminal" }} />
+        <GlobalStack.Screen name="Dashboard" component={DashboardView} options={{ headerShown: false }} />
+        <GlobalStack.Screen name="PlayQuiz" component={PlayQuizView} options={{ title: "Trivia Zone" }} />
+        <GlobalStack.Screen name="CashOut" component={CashOutView} options={{ title: "Secure Settlement Desk" }} />
+        <GlobalStack.Screen name="LuckyWheel" component={LuckyWheelView} options={{ title: "Premium Reward Engine" }} />
+        <GlobalStack.Screen name="Leaderboard" component={LeaderboardView} options={{ title: "Global Standings" }} />
+        <GlobalStack.Screen name="HelpSupport" component={HelpSupportView} options={{ title: "Support Ticket Registry" }} />
+      </GlobalStack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+function LoginView({ navigation }) {
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [password, setPassword] = useState('');
+  const [biometricStatus, setBiometricStatus] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    async function inspectHardware() {
+      const systemCompatible = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      setBiometricStatus(systemCompatible && isEnrolled);
+    }
+    inspectHardware();
+  }, []);
+
+  const handleSecureDatabaseLogin = () => {
+    if (!phoneNumber || !password) {
+      Alert.alert("Security Check", "Inputs cannot be left empty. Provide authenticated credentials.");
+      return;
+    }
+    setIsLoading(true);
+    setTimeout(() => {
+      setIsLoading(false);
+      if (phoneNumber === "08012345678" && password === "nairavolt2026") {
+        navigation.replace("Dashboard");
+      } else {
+        Alert.alert("Authentication Failed", "The credentials provided do not match our database records.");
+      }
+    }, 1200);
+  };
+
+  const handleBiometricHandshake = async () => {
+    if (!biometricStatus) {
+      Alert.alert("Biometrics Blocked", "Ensure fingerprint recognition is enabled within Android/iOS system settings.");
+      return;
+    }
+    const authenticationResponse = await LocalAuthentication.authenticateAsync({
+      promptMessage: 'Scan your fingerprint to log into Nairavolt',
+      cancelLabel: 'Use Fallback Password',
+      disableDeviceFallback: false
+    });
+
+    if (authenticationResponse.success) {
+      navigation.replace("Dashboard");
+    } else {
+      Alert.alert("Security Error", "Fingerprint print signature could not be verified by hardware modules.");
+    }
+  };
+
+  return (
+    <View style={styles.baseContainer}>
+      <View style={styles.brandingBox}>
+        <Text style={styles.coreLogoText}>⚡ NAIRAVOLT</Text>
+        <Text style={styles.taglineText}>Secured Production Nodes Enabled</Text>
+      </View>
+
+      <View style={styles.formContainer}>
+        <TextInput 
+          style={styles.textInputNode}
+          placeholder="Enter Database Phone Number"
+          placeholderTextColor="#535770"
+          keyboardType="phone-pad"
+          value={phoneNumber}
+          onChangeText={setPhoneNumber}
+        />
+
+        <View style={styles.passwordFieldCluster}>
+          <TextInput 
+            style={[styles.textInputNode, { flex: 1, marginBottom: 0 }]}
+            placeholder="Enter Account Security Password"
+            placeholderTextColor="#535770"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+          />
+          {biometricStatus && (
+            <TouchableOpacity style={styles.fingerprintIconButton} onPress={handleBiometricHandshake}>
+              <Ionicons name="finger-print" size={26} color="#00E5FF" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <TouchableOpacity onPress={() => navigation.navigate("ForgotPassword")} style={styles.forgotLinkContainer}>
+          <Text style={styles.forgotActionText}>Forgot Password?</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.executeActionButton} onPress={handleSecureDatabaseLogin}>
+          {isLoading ? <ActivityIndicator color="#0D0E15" /> : <Text style={styles.executeButtonText}>Secure Login</Text>}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+function ForgotPasswordView({ navigation }) {
+  const [targetPhone, setTargetPhone] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const dispatchRecoverySmsPipeline = () => {
+    if (targetPhone.length < 10) {
